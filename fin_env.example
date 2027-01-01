@@ -1,0 +1,8 @@
+# Copy values into a local .env file. Never commit real credentials.
+FIN_DATABASE_HOST=localhost
+FIN_DATABASE_PORT=5432
+FIN_DATABASE_NAME=vryx_finance_ai
+FIN_DATABASE_USER=
+FIN_DATABASE_PASSWORD=
+FIN_AI_PROVIDER=
+FIN_AI_API_KEY=
