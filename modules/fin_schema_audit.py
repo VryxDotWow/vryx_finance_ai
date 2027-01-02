@@ -8,9 +8,9 @@ TARGET_TABLES = (
     "FN_FINANCIAL_PERIODS",
     "FN_SOURCE_DOCUMENTS",
     "FN_IMPORT_BATCHES",
-    "FN_IMPORT_BATCH_VERSIONS",
     "FN_IMPORT_BATCH_DOCUMENTS",
     "FN_UPLOAD_VERSION_HISTORY",
+    "FN_UPLOAD_VERSION_CHAINS",
     "FN_JV_VERSIONS",
     "FN_TB_VERSIONS",
 )
@@ -31,11 +31,17 @@ def inspect_live_schema(engine) -> dict:
             ORDER BY table_schema, table_name, ordinal_position
         """), {"table_names": list(TARGET_TABLES)}).mappings().all()
         routines = conn.execute(text("""
-            SELECT routine_schema, routine_name, routine_type
-            FROM information_schema.routines
-            WHERE routine_schema = 'ingestion'
-              AND routine_name ILIKE '%version%'
-            ORDER BY routine_name
+            SELECT
+                n.nspname AS routine_schema,
+                p.proname AS routine_name,
+                pg_get_function_identity_arguments(p.oid) AS arguments,
+                pg_get_function_result(p.oid) AS return_type,
+                p.prokind AS routine_kind
+            FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'ingestion'
+              AND p.proname = 'fn_register_upload_version'
+            ORDER BY p.oid
         """)).mappings().all()
 
     tables: dict[str, list[dict]] = {}
