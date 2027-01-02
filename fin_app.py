@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import streamlit as st
 
+from modules.fin_schema_audit import inspect_live_schema
+
 from modules.fin_upload_engine import (
     SOURCE_TYPES,
     get_companies,
@@ -49,18 +51,34 @@ with st.sidebar:
     st.caption("No reversal entries. Corrections use new upload versions.")
 
 if page == "System Status":
-    st.subheader("System connection")
+    st.subheader("System connection and schema audit")
     if engine is None:
         st.warning("DATABASE_URL is not configured in Streamlit secrets.")
-        st.code('[general]\nDATABASE_URL = "postgresql+psycopg://USER:PASSWORD@HOST/DB?sslmode=require"')
     else:
         try:
-            with engine.connect() as conn:
-                conn.exec_driver_sql("SELECT 1")
-            st.success("PostgreSQL connection successful.")
+            audit = inspect_live_schema(engine)
+            st.success(f"Connected to PostgreSQL database: {audit['database']}")
+            st.caption("Read-only inspection: no financial records or database objects are changed.")
+            st.markdown("### Upload-related database tables")
+            if audit["tables"]:
+                for table_name, columns in audit["tables"].items():
+                    with st.expander(f"{table_name} — {len(columns)} columns"):
+                        st.dataframe(columns, use_container_width=True, hide_index=True)
+            else:
+                st.warning("No expected upload-related tables were found in core or ingestion.")
+            st.markdown("### Version-related database routines")
+            if audit["routines"]:
+                st.dataframe(audit["routines"], use_container_width=True, hide_index=True)
+            else:
+                st.info("No ingestion routines with 'version' in the name were found.")
+            missing = [
+                name for name in audit["expected_tables"]
+                if not any(key.endswith(f'."{name}"') for key in audit["tables"])
+            ]
+            if missing:
+                st.warning("Expected tables not found: " + ", ".join(missing))
         except Exception as exc:
-            st.error(f"Database connection failed: {exc}")
-    st.info("The upload service uses the ingestion schema and Migration 011 version-registration function.")
+            st.error(f"Database/schema inspection failed: {exc}")
     st.stop()
 
 if page == "Upload History":
