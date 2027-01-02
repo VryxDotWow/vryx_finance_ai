@@ -29,3 +29,6 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# Streamlit local secrets (never commit credentials)
+.streamlit/secrets.toml
