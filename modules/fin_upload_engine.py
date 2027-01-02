@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import uuid
 from datetime import date, datetime
@@ -24,7 +25,16 @@ SOURCE_TYPES = {"Journal Entries / Vouchers": "JOURNAL_ENTRY", "Trial Balance": 
 
 
 def get_engine():
-    url = st.secrets.get("DATABASE_URL", "")
+    """Create the database engine from Streamlit secrets or an environment variable.
+
+    Streamlit raises StreamlitSecretNotFoundError when no secrets file exists;
+    handle that case so the app can still start and show its configuration page.
+    """
+    try:
+        url = st.secrets.get("DATABASE_URL", "")
+    except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
+        url = ""
+    url = url or os.environ.get("DATABASE_URL", "")
     if not url:
         return None
     return create_engine(url, pool_pre_ping=True, future=True)
